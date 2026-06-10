@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎯 反應力大挑戰</title>
+    <style>
+        /* ========== 畫面美工 (CSS) ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .game-container {
+            text-align: center;
+            position: relative;
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 600px;
+            margin: 0 auto 15px;
+            padding: 15px 25px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .score-box, .timer-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .label {
+            font-size: 13px;
+            color: #a0a0b8;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 4px;
+        }
+
+        .value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        .timer-box .value {
+            color: #ffd700;
+        }
+
+        .timer-box .value.warning {
+            color: #ff4757;
+            animation: pulse 0.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            cursor: crosshair;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+        }
+
+        .instructions {
+            color: #7a7a9e;
+            font-size: 14px;
+            margin-top: 15px;
+            letter-spacing: 1px;
+        }
+
+        .instructions span {
+            color: #ffd700;
+            font-weight: bold;
+        }
+
+        /* ========== 開始畫面 & 結束畫面 ========== */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .overlay.active {
+            pointer-events: all;
+        }
+
+        .overlay-box {
+            background: rgba(10, 10, 30, 0.95);
+            padding: 40px 50px;
+            border-radius: 24px;
+            text-align: center;
+            border: 2px solid rgba(255, 215, 0, 0.4);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            display: none;
+        }
+
+        .overlay.active .overlay-box {
+            display: block;
+        }
+
+        .overlay-box h1 {
+            font-size: 42px;
+            color: #ffd700;
+            margin-bottom: 8px;
+        }
+
+        .overlay-box .emoji {
+            font-size: 64px;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .overlay-box .subtitle {
+            color: #a0a0b8;
+            font-size: 16px;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .overlay-box .final-score {
+            font-size: 72px;
+            font-weight: bold;
+            color: #ffffff;
+            margin: 10px 0;
+        }
+
+        .overlay-box .final-score-label {
+            color: #a0a0b8;
+            font-size: 14px;
+            letter-spacing: 2px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 14px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #1a1a2e;
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(255, 170, 0, 0.4);
+            margin-top: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(255, 170, 0, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- 上方資訊列 -->
+        <div class="game-header">
+            <div class="score-box">
+                <span class="label">🎯 分數</span>
+                <span class="value" id="scoreDisplay">0</span>
+            </div>
+            <div class="timer-box">
+                <span class="label">⏱️ 剩餘時間</span>
+                <span class="value" id="timerDisplay">30</span>
+            </div>
+        </div>
+
+        <!-- 遊戲畫布 -->
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+
+        <!-- 提示文字 -->
+        <p class="instructions">點擊畫面中的 <span>彩色圓圈</span> 來得分！</p>
+
+        <!-- 開始/結束覆蓋層 -->
+        <div class="overlay active" id="overlayStart">
+            <div class="overlay-box">
+                <span class="emoji">🎯</span>
+                <h1>反應力大挑戰</h1>
+                <p class="subtitle">
+                    在 <strong>30 秒</strong>內盡可能點擊<br>
+                    更多 <strong>彩色圓圈</strong> 來得分！
+                </p>
+                <button class="btn" onclick="startGame()">開始遊戲</button>
+            </div>
+        </div>
+
+        <div class="overlay" id="overlayEnd">
+            <div class="overlay-box">
+                <span class="emoji">🏆</span>
+                <h1>時間到！</h1>
+                <p class="final-score-label">你的分數</p>
+                <p class="final-score" id="finalScore">0</p>
+                <button class="btn" onclick="startGame()">再玩一次</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ========== 遊戲邏輯 (JavaScript) ========== */
+
+        // --- 取得 HTML 元素 ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const overlayStart = document.getElementById('overlayStart');
+        const overlayEnd = document.getElementById('overlayEnd');
+        const finalScoreText = document.getElementById('finalScore');
+
+        // --- 遊戲狀態變數 ---
+        let score = 0;
+        let timeLeft = 30;
+        let gameRunning = false;
+        let timerInterval = null;
+        let targets = [];        // 目前畫面上的所有目標
+        let spawnInterval = null;
+
+        // --- 目標物件的定義 ---
+        class Target {
+            constructor() {
+                // 隨機半徑（15 ~ 40 px）
+                this.radius = 15 + Math.random() * 25;
+                // 隨機位置（避免切到邊界）
+                this.x = this.radius + Math.random() * (canvas.width - this.radius * 2);
+                this.y = this.radius + Math.random() * (canvas.height - this.radius * 2);
+                // 隨機顏色（HSL 色相隨機）
+                this.color = `hsl(${Math.random() * 360}, 80%, 60%)`;
+                // 隨機壽命（0.8 ~ 2.0 秒後會消失）
+                this.lifetime = 800 + Math.random() * 1200;
+                this.bornAt = Date.now();
+            }
+
+            // 檢查是否過期
+            isExpired() {
+                return Date.now() - this.bornAt > this.lifetime;
+            }
+
+            // 檢查是否被點擊到
+            isClicked(mouseX, mouseY) {
+                const dx = mouseX - this.x;
+                const dy = mouseY - this.y;
+                return Math.sqrt(dx * dx + dy * dy) <= this.radius;
+            }
+
+            // 繪製目標
+            draw(ctx) {
+                const age = Date.now() - this.bornAt;
+                const fadeRatio = 1 - age / this.lifetime; // 越接近消失越透明
+
+                ctx.save();
+                ctx.globalAlpha = fadeRatio;
+
+                // 外圈光暈
+                const glow = ctx.createRadialGradient(this.x, this.y, this.radius * 0.6, this.x, this.y, this.radius * 1.3);
+                glow.addColorStop(0, this.color);
+                glow.addColorStop(1, 'transparent');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 1.3, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 主圓圈
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 亮面（立體感）
+                const highlight = ctx.createRadialGradient(
+                    this.x - this.radius * 0.25, this.y - this.radius * 0.25, this.radius * 0.1,
+                    this.x, this.y, this.radius
+                );
+                highlight.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
+                highlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = highlight;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // --- 計分效果：點擊位置出現 +1 飄浮動畫 ---
+        let scorePopups = [];
+
+        function addScorePopup(x, y) {
+            scorePopups.push({
+                x: x,
+                y: y,
+                alpha: 1,
+                createdAt: Date.now()
+            });
+        }
+
+        function drawScorePopups(ctx) {
+            const now = Date.now();
+            scorePopups = scorePopups.filter(p => {
+                const age = now - p.createdAt;
+                return age < 600; // 0.6 秒後消失
+            });
+
+            scorePopups.forEach(p => {
+                const age = now - p.createdAt;
+                const progress = age / 600;
+                p.y -= 1.5; // 向上飄
+                p.alpha = 1 - progress;
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = '#ffd700';
+                ctx.font = 'bold 24px "Segoe UI", "Microsoft JhengHei", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('+1', p.x, p.y);
+                ctx.restore();
+            });
+        }
+
+        // --- 主要繪製迴圈 ---
+        function draw() {
+            // 清空畫布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 繪製所有目標
+            targets.forEach(t => t.draw(ctx));
+
+            // 繪製分數飄浮動畫
+            drawScorePopups(ctx);
+
+            // 如果遊戲在進行中，繼續下一幀
+            if (gameRunning) {
+                requestAnimationFrame(draw);
+            }
+        }
+
+        // --- 生成新目標 ---
+        function spawnTarget() {
+            if (!gameRunning) return;
+
+            // 每次生成 1~2 個目標
+            const count = Math.random() < 0.4 ? 2 : 1;
+            for (let i = 0; i < count; i++) {
+                targets.push(new Target());
+            }
+
+            // 清理過期目標
+            targets = targets.filter(t => !t.isExpired());
+        }
+
+        // --- 處理滑鼠點擊 ---
+        canvas.addEventListener('click', (e) => {
+            if (!gameRunning) return;
+
+            // 計算滑鼠在畫布上的座標
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;   // 處理 CSS 縮放
+            const scaleY = canvas.height / rect.height;
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+
+            // 從後往前檢查（後畫的在上層，先被點到）
+            let hit = false;
+            for (let i = targets.length - 1; i >= 0; i--) {
+                if (targets[i].isClicked(mouseX, mouseY)) {
+                    // 命中！加分並移除目標
+                    score++;
+                    scoreDisplay.textContent = score;
+                    addScorePopup(mouseX, mouseY);
+                    targets.splice(i, 1);
+                    hit = true;
+                    break; // 一次點擊只命中一個
+                }
+            }
+
+            // 如果沒命中目標，顯示一個小叉叉效果
+            if (!hit) {
+                addScorePopup(mouseX, mouseY); // 仍然給一個視覺回饋但標記不同
+                // 把最後一個 popup 改成紅色 X
+                if (scorePopups.length > 0) {
+                    scorePopups[scorePopups.length - 1].miss = true;
+                }
+            }
+        });
+
+        // --- 更新 drawScorePopups 以支援 miss 效果 ---
+        // (覆蓋上面的函式，加入 miss 顯示)
+        const originalDrawPopups = drawScorePopups;
+        drawScorePopups = function(ctx) {
+            const now = Date.now();
+            scorePopups = scorePopups.filter(p => {
+                const age = now - p.createdAt;
+                return age < 600;
+            });
+
+            scorePopups.forEach(p => {
+                const age = now - p.createdAt;
+                const progress = age / 600;
+                p.y -= 1.5;
+                p.alpha = 1 - progress;
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                if (p.miss) {
+                    ctx.fillStyle = '#ff4757';
+                    ctx.font = 'bold 20px "Segoe UI", "Microsoft JhengHei", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('✗', p.x, p.y);
+                } else {
+                    ctx.fillStyle = '#ffd700';
+                    ctx.font = 'bold 24px "Segoe UI", "Microsoft JhengHei", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('+1', p.x, p.y);
+                }
+                ctx.restore();
+            });
+        };
+
+        // --- 更新計時器 ---
+        function updateTimer() {
+            if (!gameRunning) return;
+
+            timeLeft--;
+            timerDisplay.textContent = timeLeft;
+
+            // 最後 10 秒變紅色閃爍
+            if (timeLeft <= 10) {
+                timerDisplay.classList.add('warning');
+            }
+
+            if (timeLeft <= 0) {
+                endGame();
+            }
+        }
+
+        // --- 開始遊戲 ---
+        function startGame() {
+            // 重置狀態
+            score = 0;
+            timeLeft = 30;
+            targets = [];
+            scorePopups = [];
+            gameRunning = true;
+
+            // 更新 UI
+            scoreDisplay.textContent = '0';
+            timerDisplay.textContent = '30';
+            timerDisplay.classList.remove('warning');
+
+            // 隱藏所有覆蓋層
+            overlayStart.classList.remove('active');
+            overlayEnd.classList.remove('active');
+
+            // 啟動計時器（每秒觸發）
+            timerInterval = setInterval(updateTimer, 1000);
+
+            // 啟動目標生成（每 600ms 生成）
+            spawnInterval = setInterval(spawnTarget, 600);
+
+            // 立刻生成第一批目標
+            spawnTarget();
+            spawnTarget();
+
+            // 開始繪製迴圈
+            requestAnimationFrame(draw);
+        }
+
+        // --- 結束遊戲 ---
+        function endGame() {
+            gameRunning = false;
+
+            // 停止所有計時器
+            clearInterval(timerInterval);
+            clearInterval(spawnInterval);
+            timerInterval = null;
+            spawnInterval = null;
+
+            // 顯示最終分數
+            finalScoreText.textContent = score;
+            overlayEnd.classList.add('active');
+
+            // 畫最後一幀（保留畫面上的目標 + 顯示結束畫面）
+            draw();
+        }
+
+        // --- 頁面載入完成後，繪製初始的靜態畫面 ---
+        function drawInitialScreen() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 畫一些裝飾性的靜態圓圈
+            ctx.fillStyle = 'rgba(255, 215, 0, 0.08)';
+            for (let i = 0; i < 8; i++) {
+                ctx.beginPath();
+                ctx.arc(
+                    Math.random() * canvas.width,
+                    Math.random() * canvas.height,
+                    20 + Math.random() * 30,
+                    0, Math.PI * 2
+                );
+                ctx.fill();
+            }
+
+            // 中間提示文字
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.font = '22px "Segoe UI", "Microsoft JhengHei", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('點擊「開始遊戲」按鈕', canvas.width / 2, canvas.height / 2);
+        }
+
+        drawInitialScreen();
+    </script>
+</body>
+</html>
